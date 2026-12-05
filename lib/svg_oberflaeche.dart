@@ -6,6 +6,7 @@
 /// eingebunden.
 library;
 
+export 'src/einstellungen.dart';
 export 'src/farben.dart';
 export 'src/kopfzeile.dart';
 export 'src/liste.dart';
