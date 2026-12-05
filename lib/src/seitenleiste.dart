@@ -127,8 +127,15 @@ class SvgSeitenleiste extends StatelessWidget {
   String get _name =>
       benutzerName.trim().isEmpty ? 'Mein Name nicht eingetragen' : benutzerName.trim();
 
+  /// Einheitliche Schreibweise der Version: „8.5.0 (Build 32)“, egal ob die
+  /// App „8.5.0 (32)“ oder „8.5.0 (Build 32)“ übergibt.
+  static String versionEinheitlich(String v) {
+    final m = RegExp(r'^(.*?)\s*\((?:Build\s*)?(\d+)\)$').firstMatch(v.trim());
+    return m == null ? v.trim() : '${m.group(1)} (Build ${m.group(2)})';
+  }
+
   String get _kartenText =>
-      '$appName\nVersion $version\nStand $programmStand';
+      '$appName\nVersion ${versionEinheitlich(version)}\nStand $programmStand';
 
   List<SvgSeitenleistenEintrag> get _linksUnten => [
         SvgSeitenleistenEintrag(

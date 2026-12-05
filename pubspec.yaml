@@ -2,7 +2,7 @@ name: svg_oberflaeche
 description: >-
   Gemeinsame Oberfläche der Apps des Stadtverbands der Gartenfreunde
   Halle/Saale: Farben, Thema, Meldungen, sortierbare Tabellen und die einheitliche Seitenleiste.
-version: 0.3.0
+version: 0.3.1
 publish_to: none
 
 environment:

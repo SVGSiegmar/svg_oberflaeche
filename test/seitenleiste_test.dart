@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Siegmar'), findsOneWidget);
     expect(find.text('KGV Sonnenblume'), findsOneWidget);
     expect(find.text(SvgSeitenleiste.svgRechteinhaber), findsOneWidget);
-    expect(find.textContaining('Version 8.4.1 (5)'), findsOneWidget);
+    expect(find.textContaining('Version 8.4.1 (Build 5)'), findsOneWidget);
   });
 
   testWidgets('Ohne Namen erscheint der Hinweis', (tester) async {
@@ -53,5 +53,11 @@ void main() {
     await tester.pumpWidget(_leiste(kompakt: true));
     expect(find.text('Journal'), findsNothing);
     expect(find.byIcon(Icons.policy_outlined), findsOneWidget);
+  });
+
+  test('Version wird einheitlich geschrieben', () {
+    expect(SvgSeitenleiste.versionEinheitlich('8.5.0 (32)'), '8.5.0 (Build 32)');
+    expect(SvgSeitenleiste.versionEinheitlich('3.2.0 (Build 34)'), '3.2.0 (Build 34)');
+    expect(SvgSeitenleiste.versionEinheitlich('8.4.1'), '8.4.1');
   });
 }
