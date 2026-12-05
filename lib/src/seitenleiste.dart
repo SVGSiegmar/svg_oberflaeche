@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 /// Ein Eintrag im Menü der Seitenleiste.
@@ -23,7 +25,7 @@ class SvgSeitenleistenEintrag {
 /// Einheitliche Seitenleiste aller vier Apps (Festlegung Siegmar, 05.12.2026).
 ///
 /// Aufbau, in allen Apps gleich und nicht je App veränderbar:
-/// * Kopf: App-Symbol und App-Name (Vorbild Kleingartenverwaltung).
+/// * Kopf: Vereinslogo (sonst App-Symbol) und App-Name.
 /// * Mitte: das Menü der App.
 /// * Trennstrich, darunter Handbuch und Nutzungsbedingungen (Vorbild
 ///   Gartenbegehung), weitere Links (z. B. „Nach Updates suchen“).
@@ -36,6 +38,7 @@ class SvgSeitenleiste extends StatelessWidget {
     super.key,
     required this.appName,
     required this.appSymbol,
+    this.vereinslogo,
     required this.menue,
     required this.onHandbuch,
     required this.onNutzungsbedingungen,
@@ -65,6 +68,10 @@ class SvgSeitenleiste extends StatelessWidget {
 
   /// App-Symbol (Bild aus den assets der App), wird auf 36 × 36 gesetzt.
   final Widget appSymbol;
+
+  /// Vereinslogo aus den gemeinsamen Vereinsdaten: steht, wenn vorhanden,
+  /// oben links an Stelle des App-Symbols (in allen Apps gleich).
+  final Uint8List? vereinslogo;
 
   final List<SvgSeitenleistenEintrag> menue;
   final VoidCallback onHandbuch;
@@ -157,7 +164,20 @@ class SvgSeitenleiste extends StatelessWidget {
 
   Widget _symbol() => ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: SizedBox(width: 36, height: 36, child: appSymbol),
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: vereinslogo == null
+              ? appSymbol
+              : ColoredBox(
+                  color: Colors.white,
+                  child: Image.memory(
+                    vereinslogo!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => appSymbol,
+                  ),
+                ),
+        ),
       );
 
   /// Eintrag der breiten Leiste: Pfeil, Symbol und Name (Umbruch statt
