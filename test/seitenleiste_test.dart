@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:svg_oberflaeche/svg_oberflaeche.dart';
+
+Widget _leiste({required bool kompakt, String name = 'Siegmar'}) => MaterialApp(
+      home: Scaffold(
+        body: Row(children: [
+          SvgSeitenleiste(
+            appName: 'Kassenbuch',
+            appSymbol: const Icon(Icons.book),
+            menue: [
+              SvgSeitenleistenEintrag(
+                titel: 'Journal',
+                symbol: Icons.list_alt_outlined,
+                gewaehlt: true,
+                onTap: () {},
+              ),
+            ],
+            onHandbuch: () {},
+            onNutzungsbedingungen: () {},
+            benutzerName: name,
+            verein: 'KGV Sonnenblume',
+            verbandLogo: const Icon(Icons.eco),
+            version: '8.4.1 (5)',
+            programmStand: '05.12.2026 14:00',
+            kompakt: kompakt,
+          ),
+          const Expanded(child: SizedBox()),
+        ]),
+      ),
+    );
+
+void main() {
+  testWidgets('Breite Seitenleiste: Kopf, Menü, Links, Benutzer, Verband',
+      (tester) async {
+    await tester.pumpWidget(_leiste(kompakt: false));
+    expect(find.text('Kassenbuch'), findsOneWidget);
+    expect(find.text('Journal'), findsOneWidget);
+    expect(find.text('Handbuch'), findsOneWidget);
+    expect(find.text('Nutzungsbedingungen'), findsOneWidget);
+    expect(find.text('Siegmar'), findsOneWidget);
+    expect(find.text('KGV Sonnenblume'), findsOneWidget);
+    expect(find.text(SvgSeitenleiste.svgRechteinhaber), findsOneWidget);
+    expect(find.textContaining('Version 8.4.1 (5)'), findsOneWidget);
+  });
+
+  testWidgets('Ohne Namen erscheint der Hinweis', (tester) async {
+    await tester.pumpWidget(_leiste(kompakt: false, name: ''));
+    expect(find.text('Mein Name nicht eingetragen'), findsOneWidget);
+  });
+
+  testWidgets('Schmale Seitenleiste zeigt nur Symbole', (tester) async {
+    await tester.pumpWidget(_leiste(kompakt: true));
+    expect(find.text('Journal'), findsNothing);
+    expect(find.byIcon(Icons.policy_outlined), findsOneWidget);
+  });
+}

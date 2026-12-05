@@ -85,3 +85,7 @@ Planzeilen):
 - `sonderZeile` für Zwischenüberschriften und Summen, `fuss` für eine feste
   Summenzeile.
 - Volle Breite: Spalten mit `flex` wachsen mit, sonst waagerecht schieben.
+
+## Seitenleiste (ab 0.3.0)
+
+`SvgSeitenleiste` ist die einheitliche Seitenleiste aller vier Apps. Kopf (App-Symbol und App-Name), Trennstrich, Handbuch und Nutzungsbedingungen, Benutzerkarte und Karte des Stadtverbands sind fest vorgegeben; jede App übergibt nur ihr Menü (`SvgSeitenleistenEintrag`), Namen, Verein, Version und Stand. Aussehen nicht je App ändern – Änderungen nur hier, dann gelten sie in allen Apps.
