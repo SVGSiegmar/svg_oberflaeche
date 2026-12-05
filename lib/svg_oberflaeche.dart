@@ -14,3 +14,4 @@ export 'src/seitenleiste.dart';
 export 'src/sortierung.dart';
 export 'src/tabelle.dart';
 export 'src/thema.dart';
+export 'src/vereinsdaten_abgleich.dart';
