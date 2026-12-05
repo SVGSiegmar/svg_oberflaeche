@@ -60,4 +60,25 @@ void main() {
     expect(SvgSeitenleiste.versionEinheitlich('3.2.0 (Build 34)'), '3.2.0 (Build 34)');
     expect(SvgSeitenleiste.versionEinheitlich('8.4.1'), '8.4.1');
   });
+
+  testWidgets('Kopfzeile: Speicherort, Knöpfe, Schriftgröße', (tester) async {
+    double? gewaehlt;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SvgKopfzeile(
+          speicherort: const Text('Cloud 113'),
+          aktionen: [IconButton(onPressed: () {}, icon: const Icon(Icons.picture_as_pdf))],
+          schriftFaktor: 1.2,
+          onSchriftFaktor: (f) => gewaehlt = f,
+        ),
+      ),
+    ));
+    expect(find.text('Cloud 113'), findsOneWidget);
+    expect(find.text('120 %'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.text_fields));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('100 % (normal)'));
+    await tester.pumpAndSettle();
+    expect(gewaehlt, 1.0);
+  });
 }
