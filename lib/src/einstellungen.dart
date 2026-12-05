@@ -126,8 +126,12 @@ class _SvgEinstellungenSeiteState extends State<SvgEinstellungenSeite> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _hin(id));
     }
     final theme = Theme.of(context);
-    return ListView(
+    // Keine ListView: sie baut nur sichtbare Karten, dann fänden die
+    // Sprungknöpfe weiter unten liegende Bereiche nicht.
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,6 +155,7 @@ class _SvgEinstellungenSeiteState extends State<SvgEinstellungenSeite> {
         const SizedBox(height: 12),
         // Sprungleiste
         Wrap(
+          alignment: WrapAlignment.start,
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -197,6 +202,7 @@ class _SvgEinstellungenSeiteState extends State<SvgEinstellungenSeite> {
               ),
             ),
       ],
+      ),
     );
   }
 }

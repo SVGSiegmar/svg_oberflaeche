@@ -51,4 +51,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Inhalt Verein'), findsOneWidget);
   });
+
+  testWidgets('Sprungknopf erreicht auch weit unten liegende Bereiche',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SvgEinstellungenSeite(
+          titel: 'E',
+          untertitel: 'T',
+          speicherSchluessel: 'lang',
+          bereiche: [
+            for (var i = 0; i < 12; i++)
+              SvgEinstellungsBereich(
+                  id: 'b$i',
+                  titel: 'Bereich $i',
+                  untertitel: 'u',
+                  symbol: Icons.home,
+                  inhalt: SizedBox(height: 400, child: Text('Inhalt $i'))),
+          ],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'Bereich 11'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Inhalt 11')).dy, lessThan(600));
+  });
 }
