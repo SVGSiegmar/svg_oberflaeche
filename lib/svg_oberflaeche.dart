@@ -9,6 +9,7 @@ library;
 export 'src/einstellungen.dart';
 export 'src/farben.dart';
 export 'src/freischaltung_dialog.dart';
+export 'src/handbuch.dart';
 export 'src/kopfzeile.dart';
 export 'src/liste.dart';
 export 'src/meldungen.dart';
