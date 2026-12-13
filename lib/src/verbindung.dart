@@ -86,7 +86,9 @@ class SvgVerbindung {
         return 'Nur auf diesem Gerät';
       case SvgVerbindungsArt.cloud:
         final n = name.trim().isEmpty ? 'Vereinslaufwerk' : kurzname(name);
-        return 'SVGCloud · $n';
+        // 13.12.2026: eigene NAS per WebDAV heißt „WebDAV“, die des Stadtverbands „SVGCloud“
+        final svgcloud = pfad.trim().isEmpty || pfad.toLowerCase().contains('svgcloud');
+        return '${svgcloud ? 'SVGCloud' : 'WebDAV'} · $n';
       case SvgVerbindungsArt.ordner:
         final n = kurzname(name.trim().isEmpty ? pfad : name);
         return n.isEmpty ? 'Datenordner' : n;
@@ -122,7 +124,7 @@ class SvgVerbindung {
       zustand == SvgVerbindungsZustand.keinStand ||
       zustand == SvgVerbindungsZustand.fehler;
 
-  String get _ziel => art == SvgVerbindungsArt.cloud ? 'zur SVGCloud' : 'zum Datenordner';
+  String get _ziel => art == SvgVerbindungsArt.cloud ? 'zur SVGCloud/WebDAV' : 'zum Datenordner';
 
   /// Text des Bands.
   String get bandText {

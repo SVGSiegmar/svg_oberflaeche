@@ -29,6 +29,15 @@ void main() {
     expect(v.zeigtBand, isFalse);
   });
 
+  test('eigene NAS heißt WebDAV', () {
+    const v = SvgVerbindung(
+        art: SvgVerbindungsArt.cloud,
+        zustand: SvgVerbindungsZustand.verbunden,
+        name: 'Verein',
+        pfad: 'https://name.myds.me:5006/');
+    expect(v.markeText, 'WebDAV · Verein');
+  });
+
   testWidgets('Band zeigt Knöpfe und weitere Aktion', (t) async {
     var erneut = 0;
     await t.pumpWidget(MaterialApp(

@@ -15,6 +15,7 @@ export 'src/liste.dart';
 export 'src/meldungen.dart';
 export 'src/seitenleiste.dart';
 export 'src/sortierung.dart';
+export 'src/svgcloud_dialoge.dart';
 export 'src/tabelle.dart';
 export 'src/thema.dart';
 export 'src/verbindung.dart';

@@ -1,0 +1,355 @@
+import 'package:flutter/material.dart';
+
+/// SVGCloud / WebDAV: Kachel-Texte und Dialoge, in allen vier Apps gleich
+/// (13.12.2026). Vorlage: Gartenbegehung (WebDAV mit eigener NAS getestet)
+/// und Kleingartenverwaltung (Anmeldung mit Fortschritt und Fehlertext).
+///
+/// Die Apps liefern nur die Arbeit über Rückrufe (anmelden, Ordner laden,
+/// Ordner wählen bzw. anlegen); Texte, Aussehen und Verhalten kommen von hier.
+/// Alle Dialoge schließen nicht beim Klick daneben.
+class SvgCloudTexte {
+  SvgCloudTexte._();
+
+  static const String kachelTitel = 'SVGCloud / WebDAV';
+  static const String kachelText =
+      'Gemeinsamer Datenordner per WebDAV: die SVGCloud des Stadtverbands (für Vereine ohne eigene NAS, '
+      'Gerätezugang auf svgcloud.de › Cloud-Zugänge) oder eine eigene NAS bzw. ein eigener Server.';
+  static const String zugangTitel = 'Gerätezugang (WebDAV)';
+  static const String adressVorgabe = 'https://svgcloud.de/webdav/club-';
+  static const String adressHilfe = 'https://… – bei einer eigenen NAS z. B. https://name.myds.me:5006/';
+  static const String zugangHinweis =
+      'SVGCloud: Die Angaben stehen auf svgcloud.de unter Cloud-Zugänge. Eigene NAS oder eigener Server: '
+      'Adresse des WebDAV-Servers (https) mit Benutzername und Passwort; Name und Zertifikat müssen '
+      'zusammenpassen. Für jedes Gerät einen eigenen Zugang anlegen.';
+  static const String svgcloudSeite = 'https://svgcloud.de';
+  static const String ordnerTitel = 'Datenordner wählen';
+  static const String ordnerNeu = 'Neuen Ordner anlegen';
+  static const String mitnehmenTitel = 'Inhalt in die SVGCloud/WebDAV mitnehmen?';
+  static String ordnerFrage(String app) =>
+      'In welchem Ordner des Laufwerks liegen die Daten? Alle Geräte und Apps des Vereins nutzen denselben '
+      'Ordner (wie in der ${app == 'Kleingartenverwaltung' ? 'Gartenvergabe' : 'Kleingartenverwaltung'}). '
+      'Für einen neuen Datenbestand einen neuen Ordner anlegen.';
+  static String mitnehmenText(String von) =>
+      'Sollen die Daten, Rechnungen und Dokumente aus\n$von\nin die SVGCloud/WebDAV kopiert werden? '
+      'Der bisherige Ordner bleibt unverändert. Dateien, die es dort schon gibt, werden nicht überschrieben.';
+}
+
+/// Ein Ordner im WebDAV-Laufwerk.
+typedef SvgCloudOrdner = ({String name, DateTime? geaendert});
+
+String _datum(DateTime d) {
+  final l = d.toLocal();
+  String z(int v) => v.toString().padLeft(2, '0');
+  return '${z(l.day)}.${z(l.month)}.${l.year}';
+}
+
+/// Dialog „Gerätezugang (WebDAV)“. [anmelden] prüft die Angaben und liefert
+/// null (angemeldet) oder einen Fehlertext, der im Dialog stehen bleibt.
+/// [svgcloudOeffnen] öffnet svgcloud.de (die App hat url_launcher).
+/// Liefert true, wenn die Anmeldung geklappt hat.
+Future<bool> zeigeSvgGeraetezugang(
+  BuildContext context, {
+  String adresse = '',
+  String benutzer = '',
+  required Future<String?> Function(String adresse, String benutzer, String passwort) anmelden,
+  VoidCallback? svgcloudOeffnen,
+}) async {
+  final a = TextEditingController(text: adresse.trim().isEmpty ? SvgCloudTexte.adressVorgabe : adresse);
+  final b = TextEditingController(text: benutzer);
+  final p = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dc) {
+      var laeuft = false;
+      var verdeckt = true;
+      var fehler = '';
+      return StatefulBuilder(builder: (dc, setD) {
+        Future<void> los() async {
+          if (laeuft) return;
+          setD(() {
+            laeuft = true;
+            fehler = '';
+          });
+          String? m;
+          try {
+            m = await anmelden(a.text.trim(), b.text.trim(), p.text);
+          } catch (e) {
+            m = '$e';
+          }
+          if (!dc.mounted) return;
+          if (m == null) {
+            Navigator.of(dc).pop(true);
+          } else {
+            setD(() {
+              laeuft = false;
+              fehler = m!;
+            });
+          }
+        }
+
+        final blau = Theme.of(dc).colorScheme.primary;
+        return AlertDialog(
+          icon: Icon(Icons.cloud_outlined, color: blau, size: 36),
+          title: const Text(SvgCloudTexte.zugangTitel),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                TextField(
+                  controller: a,
+                  enabled: !laeuft,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Verbindungsadresse',
+                    helperText: SvgCloudTexte.adressHilfe,
+                    helperMaxLines: 2,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: b,
+                  enabled: !laeuft,
+                  autofocus: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(labelText: 'Benutzername', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: p,
+                  enabled: !laeuft,
+                  obscureText: verdeckt,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: 'Passwort',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: verdeckt ? 'Passwort anzeigen' : 'Passwort verbergen',
+                      icon: Icon(verdeckt ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      onPressed: () => setD(() => verdeckt = !verdeckt),
+                    ),
+                  ),
+                  onSubmitted: (_) => los(),
+                ),
+                const SizedBox(height: 8),
+                const Text(SvgCloudTexte.zugangHinweis, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                if (fehler.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SelectableText(fehler, style: TextStyle(color: Colors.red.shade700)),
+                ],
+                if (laeuft) ...[
+                  const SizedBox(height: 12),
+                  const LinearProgressIndicator(),
+                ],
+                if (svgcloudOeffnen != null) ...[
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: svgcloudOeffnen,
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('svgcloud.de öffnen (Cloud-Zugänge)'),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: laeuft ? null : () => Navigator.of(dc).pop(false), child: const Text('Abbrechen')),
+            FilledButton(onPressed: laeuft ? null : los, child: const Text('Anmelden')),
+          ],
+        );
+      });
+    },
+  );
+  return ok == true;
+}
+
+/// Name für einen neuen Ordner (ohne / \ : * ? " < > |). null = abgebrochen.
+Future<String?> zeigeSvgNeuerOrdner(BuildContext context, {String vorschlag = ''}) {
+  final ctrl = TextEditingController(text: vorschlag);
+  return showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dc) {
+      String? fehler;
+      return StatefulBuilder(builder: (dc, setD) {
+        void fertig() {
+          final n = ctrl.text.trim();
+          if (n.isEmpty) {
+            setD(() => fehler = 'Bitte einen Namen eingeben.');
+          } else if (RegExp(r'[\\/:*?"<>|]').hasMatch(n) || n.startsWith('.')) {
+            setD(() => fehler = 'Der Name darf keine Zeichen wie / \\ : * ? " < > | enthalten.');
+          } else {
+            Navigator.of(dc).pop(n);
+          }
+        }
+
+        return AlertDialog(
+          title: const Text(SvgCloudTexte.ordnerNeu),
+          content: SizedBox(
+            width: 420,
+            child: TextField(
+              controller: ctrl,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Name des Datenordners',
+                hintText: 'z. B. Kleingartenverein Sonnenblume',
+                errorText: fehler,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => fertig(),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dc).pop(), child: const Text('Abbrechen')),
+            FilledButton(onPressed: fertig, child: const Text('Anlegen')),
+          ],
+        );
+      });
+    },
+  );
+}
+
+/// Dialog „Datenordner wählen“: lädt die Ordner über [laden] und meldet die
+/// Wahl über [waehlen] (anlegen = neuer Ordner). [waehlen] liefert null
+/// (übernommen) oder einen Fehlertext, der im Dialog stehen bleibt.
+/// Liefert true, wenn ein Ordner gewählt wurde.
+Future<bool> zeigeSvgDatenordnerWahl(
+  BuildContext context, {
+  required String app,
+  required Future<List<SvgCloudOrdner>> Function() laden,
+  required Future<String?> Function(String name, bool anlegen) waehlen,
+  String aktuell = '',
+  String vorschlagNeu = '',
+  String Function(Object fehler)? fehlerText,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dc) {
+      List<SvgCloudOrdner>? liste;
+      var laeuft = false;
+      var gestartet = false;
+      var fehler = '';
+      return StatefulBuilder(builder: (dc, setD) {
+        String text(Object e) => fehlerText?.call(e) ?? '$e';
+        if (!gestartet) {
+          gestartet = true;
+          Future.microtask(() async {
+            try {
+              final l = await laden();
+              if (dc.mounted) setD(() => liste = l);
+            } catch (e) {
+              if (dc.mounted) {
+                setD(() {
+                  liste = const [];
+                  fehler = text(e);
+                });
+              }
+            }
+          });
+        }
+
+        Future<void> nehmen(String name, {bool anlegen = false}) async {
+          setD(() {
+            laeuft = true;
+            fehler = '';
+          });
+          String? m;
+          try {
+            m = await waehlen(name, anlegen);
+          } catch (e) {
+            m = text(e);
+          }
+          if (!dc.mounted) return;
+          if (m == null) {
+            Navigator.of(dc).pop(true);
+          } else {
+            setD(() {
+              laeuft = false;
+              fehler = m!;
+            });
+          }
+        }
+
+        Future<void> neu() async {
+          final name = await zeigeSvgNeuerOrdner(dc, vorschlag: vorschlagNeu);
+          if (name != null && dc.mounted) await nehmen(name, anlegen: true);
+        }
+
+        final l = liste;
+        final blau = Theme.of(dc).colorScheme.primary;
+        return AlertDialog(
+          icon: Icon(Icons.folder_shared_outlined, color: blau, size: 36),
+          title: const Text(SvgCloudTexte.ordnerTitel),
+          content: SizedBox(
+            width: 480,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(SvgCloudTexte.ordnerFrage(app)),
+              const SizedBox(height: 12),
+              if (l == null)
+                const LinearProgressIndicator()
+              else if (l.isEmpty && fehler.isEmpty)
+                const Text('Im Laufwerk gibt es noch keinen Ordner.', style: TextStyle(color: Colors.black54))
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView(shrinkWrap: true, children: [
+                    for (final o in l)
+                      ListTile(
+                        dense: true,
+                        enabled: !laeuft,
+                        leading: const Icon(Icons.folder_outlined),
+                        title: Text(o.name),
+                        subtitle: o.geaendert == null ? null : Text('geändert am ${_datum(o.geaendert!)}'),
+                        selected: o.name == aktuell,
+                        onTap: () => nehmen(o.name),
+                      ),
+                  ]),
+                ),
+              if (fehler.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SelectableText(fehler, style: TextStyle(color: Colors.red.shade700)),
+              ],
+              if (laeuft) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: laeuft ? null : () => Navigator.of(dc).pop(false), child: const Text('Abbrechen')),
+            OutlinedButton.icon(
+              onPressed: laeuft || l == null ? null : neu,
+              icon: const Icon(Icons.create_new_folder_outlined),
+              label: const Text(SvgCloudTexte.ordnerNeu),
+            ),
+          ],
+        );
+      });
+    },
+  );
+  return ok == true;
+}
+
+/// Rückfrage „Inhalt in die SVGCloud/WebDAV mitnehmen?“ beim Wechsel aus
+/// einem Ordner. true = mitnehmen.
+Future<bool> zeigeSvgInhaltMitnehmen(BuildContext context, {required String von}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (d) => AlertDialog(
+      title: const Text(SvgCloudTexte.mitnehmenTitel),
+      content: Text(SvgCloudTexte.mitnehmenText(von.trim())),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Nein')),
+        FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Mitnehmen')),
+      ],
+    ),
+  );
+  return ok == true;
+}
