@@ -102,6 +102,7 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
     this.sperreMinuten,
     this.sperreAuswahl = const [5, 10, 15, 30, 60],
     this.onSperreMinuten,
+    this.sperreText = 'Automatisch sperren nach',
     this.darfVerwalten = true,
     this.anzahlText = '',
     this.fehler = '',
@@ -122,6 +123,9 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
   final int? sperreMinuten;
   final List<int> sperreAuswahl;
   final Future<void> Function(int minuten)? onSperreMinuten;
+
+  /// Beschriftung vor der Auswahl, z. B. „Automatisch abmelden nach“.
+  final String sperreText;
 
   final bool postausgangEingerichtet;
   final String postausgangText;
@@ -221,7 +225,7 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 12,
                     children: [
-                      const Text('Automatisch sperren nach'),
+                      Text(sperreText),
                       DropdownButton<int>(
                         value: sperre,
                         items: [
