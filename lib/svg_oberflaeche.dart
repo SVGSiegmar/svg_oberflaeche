@@ -8,6 +8,7 @@ library;
 
 export 'src/anwesenheit.dart';
 export 'src/benutzerverwaltung.dart';
+export 'src/datensatz_konflikte.dart';
 export 'src/einstellungen.dart';
 export 'src/farben.dart';
 export 'src/freischaltung_dialog.dart';
