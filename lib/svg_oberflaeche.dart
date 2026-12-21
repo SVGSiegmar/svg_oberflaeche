@@ -6,6 +6,7 @@
 /// eingebunden.
 library;
 
+export 'src/anwesenheit.dart';
 export 'src/benutzerverwaltung.dart';
 export 'src/einstellungen.dart';
 export 'src/farben.dart';
