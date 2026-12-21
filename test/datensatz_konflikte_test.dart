@@ -38,6 +38,8 @@ void main() {
   testWidgets('zeigt Titel, wer, Feld mit beiden Werten; Vorauswahl andere Fassung', (t) async {
     t.view.physicalSize = const Size(1400, 1200);
     addTearDown(t.view.resetPhysicalSize);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.resetDevicePixelRatio);
     final ergebnis = await _oeffnen(t, [_garten]);
     await t.pump();
     await t.tap(find.text('los'));
@@ -57,6 +59,8 @@ void main() {
   testWidgets('je Datensatz wählen und „Alle: meine Fassung“', (t) async {
     t.view.physicalSize = const Size(1400, 1600);
     addTearDown(t.view.resetPhysicalSize);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.resetDevicePixelRatio);
     final ergebnis = await _oeffnen(t, [_garten, _mitglied]);
     await t.pump();
     await t.tap(find.text('los'));
@@ -73,6 +77,8 @@ void main() {
   testWidgets('„Alle: meine Fassung“ und „Später“', (t) async {
     t.view.physicalSize = const Size(1400, 1600);
     addTearDown(t.view.resetPhysicalSize);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.resetDevicePixelRatio);
     var ergebnis = await _oeffnen(t, [_garten, _mitglied]);
     await t.pump();
     await t.tap(find.text('los'));
@@ -90,5 +96,20 @@ void main() {
     await t.tap(find.text(SvgKonfliktTexte.spaeter));
     await t.pumpAndSettle();
     expect(await ergebnis(), isNull);
+  });
+  testWidgets('schmales Fenster (iPhone hochkant): nichts läuft über', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.resetPhysicalSize);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.resetDevicePixelRatio);
+    final ergebnis = await _oeffnen(t, [_garten, _mitglied]);
+    await t.pump();
+    await t.tap(find.text('los'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.ensureVisible(find.text(SvgKonfliktTexte.uebernehmen));
+    await t.tap(find.text(SvgKonfliktTexte.uebernehmen));
+    await t.pumpAndSettle();
+    expect(await ergebnis(), {'gaerten/12': false, 'mitglieder/17': false});
   });
 }

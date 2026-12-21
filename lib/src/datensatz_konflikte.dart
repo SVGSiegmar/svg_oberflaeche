@@ -96,7 +96,7 @@ class _KonfliktDialogState extends State<_KonfliktDialog> {
             Icon(gewaehlt ? Icons.radio_button_checked : Icons.radio_button_unchecked,
                 size: 20, color: gewaehlt ? SvgFarben.blau : SvgFarben.textGedaempft),
             const SizedBox(width: 6),
-            Text(text),
+            Flexible(child: Text(text)), // umbrechen statt überlaufen (schmale Fenster, iPhone)
           ],
         ),
       ),
