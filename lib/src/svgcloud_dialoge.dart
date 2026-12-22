@@ -24,6 +24,16 @@ class SvgCloudTexte {
   static const String svgcloudSeite = 'https://svgcloud.de';
   static const String ordnerTitel = 'Datenordner wählen';
   static const String ordnerNeu = 'Neuen Ordner anlegen';
+  static const String ordnerHoeher = 'Eine Ebene höher';
+  static const String ordnerDiesen = 'Diesen Ordner verwenden';
+  static const String ordnerOben = 'Laufwerk';
+  static const String ordnerLeer = 'Hier gibt es keine weiteren Ordner.';
+  static String ordnerBestand(String verein) => verein.isEmpty ? 'Datenbestand' : 'Datenbestand: $verein';
+  static const String ordnerOhneBestandTitel = 'Hier liegt kein Datenbestand';
+  static String ordnerOhneBestand(String ordner, List<String> darunter) =>
+      'Im Ordner „$ordner“ liegt kein Datenbestand. Darunter gibt es einen:\n'
+      '${darunter.map((d) => '• $d').join('\n')}\n\n'
+      'Für einen neuen, leeren Datenbestand „$ordner“ trotzdem verwenden?';
   static const String mitnehmenTitel = 'Inhalt in die SVGCloud/WebDAV mitnehmen?';
   static String ordnerFrage(String app) =>
       'In welchem Ordner des Laufwerks liegen die Daten? Alle Geräte und Apps des Vereins nutzen denselben '
@@ -36,6 +46,18 @@ class SvgCloudTexte {
 
 /// Ein Ordner im WebDAV-Laufwerk.
 typedef SvgCloudOrdner = ({String name, DateTime? geaendert});
+
+/// 22.12.2026: Ein Ordner in der Ordnerwahl mit Unterordnern.
+/// [pfad] relativ zur Adresse (für `waehlen`), [datenbestand] = enthält `daten/`,
+/// [verein] = Name aus `daten/verein.json`, [unterordner] = weitere Ordner darin.
+typedef SvgCloudOrdnerEintrag = ({
+  String pfad,
+  String name,
+  DateTime? geaendert,
+  bool datenbestand,
+  String verein,
+  bool unterordner,
+});
 
 String _datum(DateTime d) {
   final l = d.toLocal();
@@ -226,7 +248,14 @@ Future<bool> zeigeSvgDatenordnerWahl(
   String aktuell = '',
   String vorschlagNeu = '',
   String Function(Object fehler)? fehlerText,
+  Future<List<SvgCloudOrdnerEintrag>> Function(String unter)? ladenUnter,
 }) async {
+  // 22.12.2026: mit [ladenUnter] kann die Wahl in Unterordner hineingehen
+  // (eigene NAS: Freigabe → … → Vereinsordner) und zeigt Datenbestände an.
+  if (ladenUnter != null) {
+    return _ordnerWahlMitUnterordnern(context,
+        app: app, laden: ladenUnter, waehlen: waehlen, aktuell: aktuell, vorschlagNeu: vorschlagNeu, fehlerText: fehlerText);
+  }
   final ok = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -328,6 +357,218 @@ Future<bool> zeigeSvgDatenordnerWahl(
               icon: const Icon(Icons.create_new_folder_outlined),
               label: const Text(SvgCloudTexte.ordnerNeu),
             ),
+          ],
+        );
+      });
+    },
+  );
+  return ok == true;
+}
+
+Future<bool> _ordnerWahlMitUnterordnern(
+  BuildContext context, {
+  required String app,
+  required Future<List<SvgCloudOrdnerEintrag>> Function(String unter) laden,
+  required Future<String?> Function(String name, bool anlegen) waehlen,
+  required String aktuell,
+  required String vorschlagNeu,
+  String Function(Object fehler)? fehlerText,
+}) async {
+  // Start beim übergeordneten Ordner der bisherigen Wahl
+  final teileAktuell = aktuell.split('/').where((s) => s.isNotEmpty).toList();
+  final startPfad = teileAktuell.length > 1 ? teileAktuell.sublist(0, teileAktuell.length - 1).join('/') : '';
+  final ok = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dc) {
+      var pfad = startPfad;
+      List<SvgCloudOrdnerEintrag>? liste;
+      var laeuft = false;
+      var fehler = '';
+      var geladenFuer = '\u0000';
+      return StatefulBuilder(builder: (dc, setD) {
+        String text(Object e) => fehlerText?.call(e) ?? '$e';
+        if (geladenFuer != pfad) {
+          geladenFuer = pfad;
+          final fuer = pfad;
+          liste = null;
+          Future.microtask(() async {
+            try {
+              final l = await laden(fuer);
+              if (dc.mounted && fuer == pfad) setD(() => liste = l);
+            } catch (e) {
+              if (dc.mounted && fuer == pfad) {
+                setD(() {
+                  liste = const [];
+                  fehler = text(e);
+                });
+              }
+            }
+          });
+        }
+
+        void oeffnen(String neu) => setD(() {
+              pfad = neu;
+              fehler = '';
+            });
+
+        Future<void> nehmen(String name, {bool anlegen = false}) async {
+          setD(() {
+            laeuft = true;
+            fehler = '';
+          });
+          String? m;
+          try {
+            m = await waehlen(name, anlegen);
+          } catch (e) {
+            m = text(e);
+          }
+          if (!dc.mounted) return;
+          if (m == null) {
+            Navigator.of(dc).pop(true);
+          } else {
+            setD(() {
+              laeuft = false;
+              fehler = m!;
+            });
+          }
+        }
+
+        Future<void> diesenNehmen() async {
+          final darunter = [
+            for (final o in liste ?? const <SvgCloudOrdnerEintrag>[])
+              if (o.datenbestand) o.verein.isEmpty ? o.name : '${o.name} (${o.verein})'
+          ];
+          if (darunter.isNotEmpty) {
+            final name = pfad.split('/').last;
+            final trotzdem = await showDialog<bool>(
+              context: dc,
+              builder: (d) => AlertDialog(
+                icon: Icon(Icons.warning_amber_rounded, color: Colors.orange.shade800, size: 36),
+                title: const Text(SvgCloudTexte.ordnerOhneBestandTitel),
+                content: Text(SvgCloudTexte.ordnerOhneBestand(name, darunter)),
+                actions: [
+                  FilledButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Abbrechen')),
+                  TextButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Trotzdem verwenden')),
+                ],
+              ),
+            );
+            if (trotzdem != true || !dc.mounted) return;
+          }
+          await nehmen(pfad);
+        }
+
+        Future<void> neu() async {
+          final name = await zeigeSvgNeuerOrdner(dc, vorschlag: vorschlagNeu);
+          if (name != null && dc.mounted) await nehmen(pfad.isEmpty ? name : '$pfad/$name', anlegen: true);
+        }
+
+        final l = liste;
+        final blau = Theme.of(dc).colorScheme.primary;
+        final gruen = Colors.green.shade700;
+        final teile = pfad.split('/').where((s) => s.isNotEmpty).toList();
+        return AlertDialog(
+          icon: Icon(Icons.folder_shared_outlined, color: blau, size: 36),
+          title: const Text(SvgCloudTexte.ordnerTitel),
+          content: SizedBox(
+            width: 480,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(SvgCloudTexte.ordnerFrage(app)),
+              const SizedBox(height: 12),
+              // Pfadleiste: jede Stufe antippbar
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                InkWell(
+                  onTap: laeuft || teile.isEmpty ? null : () => oeffnen(''),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(SvgCloudTexte.ordnerOben, style: TextStyle(color: blau, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                for (var i = 0; i < teile.length; i++) ...[
+                  const Text('  /  ', style: TextStyle(color: Colors.black45)),
+                  InkWell(
+                    onTap: laeuft || i == teile.length - 1 ? null : () => oeffnen(teile.sublist(0, i + 1).join('/')),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(teile[i],
+                          style: TextStyle(
+                              color: i == teile.length - 1 ? null : blau,
+                              fontWeight: i == teile.length - 1 ? FontWeight.w700 : FontWeight.w600)),
+                    ),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: 6),
+              if (l == null)
+                const LinearProgressIndicator()
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 340),
+                  child: ListView(shrinkWrap: true, children: [
+                    if (teile.isNotEmpty)
+                      ListTile(
+                        dense: true,
+                        enabled: !laeuft,
+                        leading: const Icon(Icons.arrow_upward),
+                        title: const Text(SvgCloudTexte.ordnerHoeher),
+                        onTap: () => oeffnen(teile.sublist(0, teile.length - 1).join('/')),
+                      ),
+                    if (l.isEmpty && fehler.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Text(SvgCloudTexte.ordnerLeer, style: TextStyle(color: Colors.black54)),
+                      ),
+                    for (final o in l)
+                      ListTile(
+                        dense: true,
+                        enabled: !laeuft,
+                        selected: o.pfad == aktuell,
+                        leading: Icon(o.datenbestand ? Icons.folder_special : Icons.folder_outlined,
+                            color: o.datenbestand ? gruen : null),
+                        title: Text(o.name),
+                        subtitle: Text(
+                          [
+                            if (o.datenbestand) SvgCloudTexte.ordnerBestand(o.verein),
+                            if (o.geaendert != null) 'geändert am ${_datum(o.geaendert!)}',
+                          ].join(' · '),
+                          style: o.datenbestand ? TextStyle(color: gruen) : null,
+                        ),
+                        // Datenbestand: antippen = wählen; sonst antippen = hineingehen
+                        trailing: o.datenbestand
+                            ? (o.unterordner
+                                ? IconButton(
+                                    tooltip: 'Öffnen',
+                                    icon: const Icon(Icons.chevron_right),
+                                    onPressed: laeuft ? null : () => oeffnen(o.pfad),
+                                  )
+                                : const Icon(Icons.check_circle_outline))
+                            : const Icon(Icons.chevron_right),
+                        onTap: () => o.datenbestand ? nehmen(o.pfad) : oeffnen(o.pfad),
+                      ),
+                  ]),
+                ),
+              if (fehler.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                SelectableText(fehler, style: TextStyle(color: Colors.red.shade700)),
+              ],
+              if (laeuft) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: laeuft ? null : () => Navigator.of(dc).pop(false), child: const Text('Abbrechen')),
+            OutlinedButton.icon(
+              onPressed: laeuft || l == null ? null : neu,
+              icon: const Icon(Icons.create_new_folder_outlined),
+              label: const Text(SvgCloudTexte.ordnerNeu),
+            ),
+            if (teile.isNotEmpty)
+              FilledButton(
+                onPressed: laeuft || l == null ? null : diesenNehmen,
+                child: const Text(SvgCloudTexte.ordnerDiesen),
+              ),
           ],
         );
       });

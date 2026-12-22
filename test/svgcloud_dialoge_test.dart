@@ -53,4 +53,58 @@ void main() {
     await t.pumpAndSettle();
     expect(gewaehlt, 'Verein');
   });
+
+  testWidgets('Datenordner wählen mit Unterordnern: hineingehen, Datenbestand wählen, Warnung', (t) async {
+    t.view.physicalSize = const Size(900, 1400);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    String? gewaehlt;
+    SvgCloudOrdnerEintrag e(String pfad, {bool bestand = false, String verein = '', bool unter = false}) => (
+          pfad: pfad,
+          name: pfad.split('/').last,
+          geaendert: null,
+          datenbestand: bestand,
+          verein: verein,
+          unterordner: unter,
+        );
+    final baum = <String, List<SvgCloudOrdnerEintrag>>{
+      '': [e('Cloud 113', unter: true)],
+      'Cloud 113': [e('Cloud 113/Datensatz-Test', unter: true)],
+      'Cloud 113/Datensatz-Test': [e('Cloud 113/Datensatz-Test/113', bestand: true, verein: 'KGV Sonnenblume e. V.')],
+    };
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (c) => TextButton(
+          onPressed: () => zeigeSvgDatenordnerWahl(c,
+              app: 'Kleingartenverwaltung',
+              laden: () async => const [],
+              ladenUnter: (u) async => baum[u] ?? const [],
+              waehlen: (n, neu) async {
+                gewaehlt = n;
+                return null;
+              }),
+          child: const Text('los'),
+        ),
+      ),
+    ));
+    await t.tap(find.text('los'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cloud 113'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Datensatz-Test'));
+    await t.pumpAndSettle();
+    expect(find.text('Datenbestand: KGV Sonnenblume e. V.'), findsOneWidget);
+
+    // „Diesen Ordner verwenden“ eine Ebene über dem Datenbestand → Warnung
+    await t.tap(find.text(SvgCloudTexte.ordnerDiesen));
+    await t.pumpAndSettle();
+    expect(find.text(SvgCloudTexte.ordnerOhneBestandTitel), findsOneWidget);
+    await t.tap(find.text('Abbrechen').last);
+    await t.pumpAndSettle();
+    expect(gewaehlt, isNull);
+
+    await t.tap(find.text('113'));
+    await t.pumpAndSettle();
+    expect(gewaehlt, 'Cloud 113/Datensatz-Test/113');
+  });
 }
