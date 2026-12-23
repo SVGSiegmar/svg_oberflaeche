@@ -163,8 +163,13 @@ Future<bool> zeigeSvgGeraetezugang(
         }
 
         final blau = Theme.of(dc).colorScheme.primary;
+        // 23.12.2026: iPhone quer – wenig Höhe (Tastatur!): ohne Symbol, ganzer Dialog scrollt,
+        // kein Autofokus, sonst bleibt zwischen Titel und Knöpfen kein Platz für die Felder.
+        final niedrig = MediaQuery.of(dc).size.height < 500;
         return AlertDialog(
-          icon: Icon(art == SvgZugangsArt.nas ? Icons.dns_outlined : Icons.cloud_outlined, color: blau, size: 36),
+          scrollable: true,
+          insetPadding: niedrig ? const EdgeInsets.symmetric(horizontal: 24, vertical: 8) : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          icon: niedrig ? null : Icon(art == SvgZugangsArt.nas ? Icons.dns_outlined : Icons.cloud_outlined, color: blau, size: 36),
           title: Text(titel),
           content: SizedBox(
             width: 480,
@@ -174,7 +179,7 @@ Future<bool> zeigeSvgGeraetezugang(
                 TextField(
                   controller: a,
                   enabled: !laeuft,
-                  autofocus: vorgabe.isEmpty,
+                  autofocus: !niedrig && vorgabe.isEmpty,
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   enableSuggestions: false,
@@ -204,7 +209,7 @@ Future<bool> zeigeSvgGeraetezugang(
                 TextField(
                   controller: b,
                   enabled: !laeuft,
-                  autofocus: vorgabe.isNotEmpty,
+                  autofocus: !niedrig && vorgabe.isNotEmpty,
                   autocorrect: false,
                   enableSuggestions: false,
                   keyboardType: TextInputType.emailAddress,
@@ -393,8 +398,11 @@ Future<bool> zeigeSvgDatenordnerWahl(
 
         final l = liste;
         final blau = Theme.of(dc).colorScheme.primary;
+        // 23.12.2026: iPhone quer – ohne Symbol und mit niedrigerer Liste (kein scrollable: die ListView verträgt das nicht)
+        final niedrig = MediaQuery.of(dc).size.height < 500;
         return AlertDialog(
-          icon: Icon(Icons.folder_shared_outlined, color: blau, size: 36),
+          insetPadding: niedrig ? const EdgeInsets.symmetric(horizontal: 24, vertical: 8) : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          icon: niedrig ? null : Icon(Icons.folder_shared_outlined, color: blau, size: 36),
           title: const Text(SvgCloudTexte.ordnerTitel),
           content: SizedBox(
             width: 480,
@@ -407,7 +415,7 @@ Future<bool> zeigeSvgDatenordnerWahl(
                 const Text('Im Laufwerk gibt es noch keinen Ordner.', style: TextStyle(color: Colors.black54))
               else
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 320),
+                  constraints: BoxConstraints(maxHeight: niedrig ? 140 : 320),
                   child: ListView(shrinkWrap: true, children: [
                     for (final o in l)
                       ListTile(
@@ -548,8 +556,11 @@ Future<bool> _ordnerWahlMitUnterordnern(
         final blau = Theme.of(dc).colorScheme.primary;
         final gruen = Colors.green.shade700;
         final teile = pfad.split('/').where((s) => s.isNotEmpty).toList();
+        // 23.12.2026: iPhone quer – ohne Symbol und mit niedrigerer Liste (kein scrollable: die ListView verträgt das nicht)
+        final niedrig = MediaQuery.of(dc).size.height < 500;
         return AlertDialog(
-          icon: Icon(Icons.folder_shared_outlined, color: blau, size: 36),
+          insetPadding: niedrig ? const EdgeInsets.symmetric(horizontal: 24, vertical: 8) : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          icon: niedrig ? null : Icon(Icons.folder_shared_outlined, color: blau, size: 36),
           title: const Text(SvgCloudTexte.ordnerTitel),
           content: SizedBox(
             width: 480,
@@ -584,7 +595,7 @@ Future<bool> _ordnerWahlMitUnterordnern(
                 const LinearProgressIndicator()
               else
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 340),
+                  constraints: BoxConstraints(maxHeight: niedrig ? 140 : 340),
                   child: ListView(shrinkWrap: true, children: [
                     if (teile.isNotEmpty)
                       ListTile(
