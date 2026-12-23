@@ -116,4 +116,35 @@ void main() {
     expect(SvgCloudTexte.speicherName('https://ramgeistrebe.myds.me:5006/Cloud%20113/'), 'WebDAV');
     expect(SvgCloudTexte.speicherName(''), 'WebDAV');
   });
+
+  testWidgets('Gerätezugang je Art: SVGCloud mit Vorgabe, eigene NAS leer und ohne SVGCloud', (t) async {
+    Future<void> oeffnen(SvgZugangsArt art, {String adresse = ''}) async {
+      await t.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => zeigeSvgGeraetezugang(c, art: art, adresse: adresse, svgcloudOeffnen: () {},
+                anmelden: (a, b, p) async => null),
+            child: const Text('los'),
+          ),
+        ),
+      ));
+      await t.tap(find.text('los'));
+      await t.pumpAndSettle();
+    }
+
+    await oeffnen(SvgZugangsArt.svgCloud);
+    expect(find.text(SvgCloudTexte.zugangTitelSvgCloud), findsOneWidget);
+    expect(find.text(SvgCloudTexte.adressVorgabe), findsOneWidget);
+    expect(find.textContaining('svgcloud.de öffnen'), findsOneWidget);
+    // Dialog schließen – sonst bleibt er beim nächsten pumpWidget offen
+    await t.tap(find.text('Abbrechen'));
+    await t.pumpAndSettle();
+    expect(find.text(SvgCloudTexte.zugangTitelSvgCloud), findsNothing);
+
+    await oeffnen(SvgZugangsArt.nas, adresse: 'https://svgcloud.de/webdav/club-38');
+    expect(find.text(SvgCloudTexte.zugangTitelNas), findsOneWidget);
+    expect(find.text('https://svgcloud.de/webdav/club-38'), findsNothing, reason: 'SVGCloud-Zugang gilt nicht für die NAS');
+    expect(find.textContaining('svgcloud.de öffnen'), findsNothing);
+    expect(find.text(SvgCloudTexte.adressSvgCloud), findsNothing);
+  });
 }

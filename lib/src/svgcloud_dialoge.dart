@@ -15,7 +15,22 @@ class SvgCloudTexte {
   static const String kachelText =
       'Gemeinsamer Datenordner per WebDAV: die SVGCloud des Stadtverbands (für Vereine ohne eigene NAS, '
       'Gerätezugang auf svgcloud.de › Cloud-Zugänge) oder eine eigene NAS bzw. ein eigener Server.';
+  // 23.12.2026: zwei Kacheln statt einer – keine Verwechslung, SVGCloud-Vorgaben bleiben dort
+  static const String kachelSvgCloudTitel = 'SVGCloud';
+  static const String kachelSvgCloudText =
+      'Gemeinsamer Datenbereich beim Stadtverband – für Vereine ohne eigene NAS. '
+      'Gerätezugang auf svgcloud.de › Cloud-Zugänge.';
+  static const String kachelNasTitel = 'Eigene NAS (WebDAV)';
+  static const String kachelNasText =
+      'NAS oder Server des Vereins über WebDAV, z. B. Synology mit „WebDAV Server“ (https://…:5006). '
+      'Für iPhone, iPad und Android der Weg zur NAS.';
   static const String zugangTitel = 'Gerätezugang (WebDAV)';
+  static const String zugangTitelSvgCloud = 'Gerätezugang (SVGCloud)';
+  static const String zugangTitelNas = 'Gerätezugang (eigene NAS)';
+  static const String adressBeispielNas = 'https://name.myds.me:5006/';
+  static const String zugangHinweisNas =
+      'Adresse des WebDAV-Dienstes der NAS (https, Anschluss meist 5006) mit Benutzername und Passwort eines '
+      'NAS-Kontos. Name und Zertifikat müssen zusammenpassen. Für jedes Gerät einen eigenen Zugang anlegen.';
   static const String adressVorgabe = 'https://svgcloud.de/webdav/club-';
   static const String adressHilfe = 'https://… – bei einer eigenen NAS z. B. https://name.myds.me:5006/';
   static const String adressBeispiel = 'https://name.myds.me:5006/  oder  https://svgcloud.de/webdav/club-…';
@@ -75,6 +90,18 @@ String _datum(DateTime d) {
   return '${z(l.day)}.${z(l.month)}.${l.year}';
 }
 
+/// 23.12.2026: Wofür der Gerätezugang ist – bestimmt Titel, Vorgabe und Hinweise.
+enum SvgZugangsArt {
+  /// SVGCloud des Stadtverbands: Adresse vorgegeben, Verweis auf svgcloud.de.
+  svgCloud,
+
+  /// Eigene NAS bzw. eigener Server: Adresse leer, kein Verweis auf die SVGCloud.
+  nas,
+
+  /// Wie bis 0.15.0 (eine Kachel für beides).
+  offen,
+}
+
 /// Dialog „Gerätezugang (WebDAV)“. [anmelden] prüft die Angaben und liefert
 /// null (angemeldet) oder einen Fehlertext, der im Dialog stehen bleibt.
 /// [svgcloudOeffnen] öffnet svgcloud.de (die App hat url_launcher).
@@ -85,12 +112,22 @@ Future<bool> zeigeSvgGeraetezugang(
   String benutzer = '',
   required Future<String?> Function(String adresse, String benutzer, String passwort) anmelden,
   VoidCallback? svgcloudOeffnen,
+  SvgZugangsArt art = SvgZugangsArt.offen,
 }) async {
-  // 23.12.2026: keine SVGCloud-Vorgabe mehr im Feld (bei eigener NAS störte sie) –
-  // leer mit Beispiel; ein Knopf setzt die SVGCloud-Adresse ein.
-  final vorgabe = adresse.trim() == SvgCloudTexte.adressVorgabe ? '' : adresse.trim();
+  // Ein gespeicherter Zugang der anderen Art gilt nicht als Vorgabe.
+  var gegeben = adresse.trim() == SvgCloudTexte.adressVorgabe ? '' : adresse.trim();
+  if (art == SvgZugangsArt.nas && SvgCloudTexte.istSvgCloud(gegeben)) gegeben = '';
+  if (art == SvgZugangsArt.svgCloud && gegeben.isNotEmpty && !SvgCloudTexte.istSvgCloud(gegeben)) gegeben = '';
+  final ohneBenutzer = gegeben.isEmpty && adresse.trim().isNotEmpty && adresse.trim() != SvgCloudTexte.adressVorgabe;
+  // SVGCloud: Adresse vorgegeben; eigene NAS und „offen“: leer mit Beispiel.
+  final vorgabe = art == SvgZugangsArt.svgCloud && gegeben.isEmpty ? SvgCloudTexte.adressVorgabe : gegeben;
   final a = TextEditingController(text: vorgabe);
-  final b = TextEditingController(text: benutzer);
+  final titel = switch (art) {
+    SvgZugangsArt.svgCloud => SvgCloudTexte.zugangTitelSvgCloud,
+    SvgZugangsArt.nas => SvgCloudTexte.zugangTitelNas,
+    SvgZugangsArt.offen => SvgCloudTexte.zugangTitel,
+  };
+  final b = TextEditingController(text: ohneBenutzer ? '' : benutzer);
   final p = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
@@ -127,8 +164,8 @@ Future<bool> zeigeSvgGeraetezugang(
 
         final blau = Theme.of(dc).colorScheme.primary;
         return AlertDialog(
-          icon: Icon(Icons.cloud_outlined, color: blau, size: 36),
-          title: const Text(SvgCloudTexte.zugangTitel),
+          icon: Icon(art == SvgZugangsArt.nas ? Icons.dns_outlined : Icons.cloud_outlined, color: blau, size: 36),
+          title: Text(titel),
           content: SizedBox(
             width: 480,
             child: SingleChildScrollView(
@@ -142,14 +179,16 @@ Future<bool> zeigeSvgGeraetezugang(
                   autocorrect: false,
                   enableSuggestions: false,
                   autofillHints: const [AutofillHints.url],
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Verbindungsadresse',
-                    hintText: SvgCloudTexte.adressBeispiel,
-                    helperText: SvgCloudTexte.adressHilfe,
+                    hintText: art == SvgZugangsArt.nas ? SvgCloudTexte.adressBeispielNas : SvgCloudTexte.adressBeispiel,
+                    helperText: art == SvgZugangsArt.offen ? SvgCloudTexte.adressHilfe : null,
                     helperMaxLines: 2,
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
+                if (art != SvgZugangsArt.offen) const SizedBox(height: 10),
+                if (art == SvgZugangsArt.offen)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
@@ -192,7 +231,8 @@ Future<bool> zeigeSvgGeraetezugang(
                   onSubmitted: (_) => los(),
                 ),
                 const SizedBox(height: 8),
-                const Text(SvgCloudTexte.zugangHinweis, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(art == SvgZugangsArt.nas ? SvgCloudTexte.zugangHinweisNas : SvgCloudTexte.zugangHinweis,
+                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
                 if (fehler.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   SelectableText(fehler, style: TextStyle(color: Colors.red.shade700)),
@@ -201,7 +241,7 @@ Future<bool> zeigeSvgGeraetezugang(
                   const SizedBox(height: 12),
                   const LinearProgressIndicator(),
                 ],
-                if (svgcloudOeffnen != null) ...[
+                if (svgcloudOeffnen != null && art != SvgZugangsArt.nas) ...[
                   const SizedBox(height: 6),
                   TextButton.icon(
                     onPressed: svgcloudOeffnen,
