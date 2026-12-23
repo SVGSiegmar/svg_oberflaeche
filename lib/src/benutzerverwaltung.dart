@@ -166,6 +166,35 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
         : (sperreAuswahl.contains(sperreMinuten)
             ? sperreMinuten
             : sperreAuswahl.first);
+    final ValueChanged<bool>? umschalten = (!anmeldungAn && !anmeldungMoeglich)
+      ? null
+      : (wert) async {
+          if (wert) {
+            final ok = await showDialog<bool>(
+              context: context,
+              barrierDismissible: false,
+              builder: (dc) => AlertDialog(
+                title: const Text('Anmeldung einschalten?'),
+                content: Text(
+                    'Danach meldet sich jeder mit seinem eigenen Zugang an – auch auf den '
+                    'anderen Geräten und in $andereApp. Bitte gleich mit einem '
+                    'Administrator-Zugang anmelden.'),
+                actions: [
+                  TextButton(
+                      onPressed: () =>
+                          Navigator.of(dc).pop(false),
+                      child: const Text('Abbrechen')),
+                  FilledButton(
+                      onPressed: () =>
+                          Navigator.of(dc).pop(true),
+                      child: const Text('Einschalten')),
+                ],
+              ),
+            );
+            if (ok != true || !context.mounted) return;
+          }
+          await _melden(context, onAnmeldung(wert));
+        };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -183,43 +212,36 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
                 Text(SvgBenutzerTexte.anmeldung(andereApp)),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Anmeldung beim Start'),
-                  subtitle: Text(anmeldungAn || anmeldungMoeglich
+                LayoutBuilder(builder: (context, c) {
+                  const titel = Text('Anmeldung beim Start');
+                  final hinweis = Text(anmeldungAn || anmeldungMoeglich
                       ? 'Benutzername oder E-Mail und Passwort'
-                      : SvgBenutzerTexte.anmeldungUnmoeglich),
-                  value: anmeldungAn,
-                  onChanged: (!anmeldungAn && !anmeldungMoeglich)
-                      ? null
-                      : (wert) async {
-                          if (wert) {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              barrierDismissible: false,
-                              builder: (dc) => AlertDialog(
-                                title: const Text('Anmeldung einschalten?'),
-                                content: Text(
-                                    'Danach meldet sich jeder mit seinem eigenen Zugang an – auch auf den '
-                                    'anderen Geräten und in $andereApp. Bitte gleich mit einem '
-                                    'Administrator-Zugang anmelden.'),
-                                actions: [
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(dc).pop(false),
-                                      child: const Text('Abbrechen')),
-                                  FilledButton(
-                                      onPressed: () =>
-                                          Navigator.of(dc).pop(true),
-                                      child: const Text('Einschalten')),
-                                ],
-                              ),
-                            );
-                            if (ok != true || !context.mounted) return;
-                          }
-                          await _melden(context, onAnmeldung(wert));
-                        },
-                ),
+                      : SvgBenutzerTexte.anmeldungUnmoeglich);
+                  // 23.12.2026: sehr schmal (320 Punkt, „Anzeigezoom“) steht
+                  // der Schalter unter dem Text statt daneben.
+                  if (c.maxWidth < 200) {
+                    return MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 8),
+                          DefaultTextStyle.merge(
+                              style: const TextStyle(fontSize: 16),
+                              child: titel),
+                          hinweis,
+                          Switch(value: anmeldungAn, onChanged: umschalten),
+                        ],
+                      ),
+                    );
+                  }
+                  return SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: titel,
+                    subtitle: hinweis,
+                    value: anmeldungAn,
+                    onChanged: umschalten,
+                  );
+                }),
                 if (sperre != null)
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -275,20 +297,25 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
             final text = Text(postausgangEingerichtet
                 ? postausgangText
                 : SvgBenutzerTexte.postausgangFehlt);
-            return ListTile(
+            final kachel = ListTile(
               leading: const Icon(Icons.outgoing_mail),
               title: const Text(SvgBenutzerTexte.postausgangTitel),
-              subtitle: schmal
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                          text,
-                          const SizedBox(height: 6),
-                          Align(alignment: Alignment.centerRight, child: knopf),
-                        ])
-                  : text,
+              subtitle: text,
               trailing: schmal ? null : knopf,
             );
+            if (!schmal) return kachel;
+            // Eigene Zeile über die ganze Kartenbreite: im Untertitel wäre
+            // der Knopf neben dem Symbol eingerückt und bei 320 Punkt zu schmal.
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  kachel,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                        alignment: Alignment.centerRight, child: knopf),
+                  ),
+                ]);
           }),
         ),
         const SizedBox(height: 12),

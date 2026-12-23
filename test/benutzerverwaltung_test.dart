@@ -73,4 +73,33 @@ void main() {
     expect(find.text(SvgBenutzerTexte.nurAdmin), findsOneWidget);
     expect(find.text('Kai'), findsNothing);
   });
+
+  // Kartenbreite im Kassenbuch bei 320 Punkt („Anzeigezoom“) und 375 Punkt
+  for (final (breite, schalterDarunter) in [(152.0, true), (240.0, false)]) {
+    testWidgets('schmal ($breite): Einrichten und Schalter haben Platz',
+        (tester) async {
+      await tester.pumpWidget(app(Align(
+        alignment: Alignment.topLeft,
+        // Die Testschrift ist fast doppelt so breit wie die echte
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 0.55,
+          minScaleFactor: 0.55,
+          child: SizedBox(
+              width: breite,
+              child: verwaltung(protokoll: [], benutzer: const [])),
+        ),
+      )));
+      final knopf = find.widgetWithText(OutlinedButton, 'Einrichten');
+      final text = find.text(SvgBenutzerTexte.postausgangFehlt);
+      expect(tester.getTopLeft(knopf).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(text).dy));
+      expect(tester.getSize(knopf).width, greaterThan(100));
+
+      final titel = tester.getRect(find.text('Anmeldung beim Start'));
+      final schalter = tester.getRect(find.byType(Switch));
+      expect(schalter.top >= titel.bottom, schalterDarunter);
+      expect(titel.width, greaterThan(100));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
