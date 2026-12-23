@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show AutofillHints, TextInput;
 
 /// SVGCloud / WebDAV: Kachel-Texte und Dialoge, in allen vier Apps gleich
 /// (13.12.2026). Vorlage: Gartenbegehung (WebDAV mit eigener NAS getestet)
@@ -17,6 +18,15 @@ class SvgCloudTexte {
   static const String zugangTitel = 'Gerätezugang (WebDAV)';
   static const String adressVorgabe = 'https://svgcloud.de/webdav/club-';
   static const String adressHilfe = 'https://… – bei einer eigenen NAS z. B. https://name.myds.me:5006/';
+  static const String adressBeispiel = 'https://name.myds.me:5006/  oder  https://svgcloud.de/webdav/club-…';
+  static const String adressSvgCloud = 'SVGCloud-Adresse einsetzen';
+
+  /// 23.12.2026: Ist die Adresse ein Zugang der SVGCloud (svgcloud.de)?
+  /// Sonst eigene NAS bzw. eigener Server – für die Anzeige „WebDAV“ statt „SVGCloud“.
+  static bool istSvgCloud(String adresse) => Uri.tryParse(adresse.trim())?.host.toLowerCase().endsWith('svgcloud.de') ?? false;
+
+  /// Bezeichnung für Anzeigen: „SVGCloud“ oder „WebDAV“ (eigene NAS).
+  static String speicherName(String adresse) => istSvgCloud(adresse) ? 'SVGCloud' : 'WebDAV';
   static const String zugangHinweis =
       'SVGCloud: Die Angaben stehen auf svgcloud.de unter Cloud-Zugänge. Eigene NAS oder eigener Server: '
       'Adresse des WebDAV-Servers (https) mit Benutzername und Passwort; Name und Zertifikat müssen '
@@ -76,7 +86,10 @@ Future<bool> zeigeSvgGeraetezugang(
   required Future<String?> Function(String adresse, String benutzer, String passwort) anmelden,
   VoidCallback? svgcloudOeffnen,
 }) async {
-  final a = TextEditingController(text: adresse.trim().isEmpty ? SvgCloudTexte.adressVorgabe : adresse);
+  // 23.12.2026: keine SVGCloud-Vorgabe mehr im Feld (bei eigener NAS störte sie) –
+  // leer mit Beispiel; ein Knopf setzt die SVGCloud-Adresse ein.
+  final vorgabe = adresse.trim() == SvgCloudTexte.adressVorgabe ? '' : adresse.trim();
+  final a = TextEditingController(text: vorgabe);
   final b = TextEditingController(text: benutzer);
   final p = TextEditingController();
   final ok = await showDialog<bool>(
@@ -101,6 +114,8 @@ Future<bool> zeigeSvgGeraetezugang(
           }
           if (!dc.mounted) return;
           if (m == null) {
+            // Passwortmanager (Schlüsselbund, 1Password …) bieten das Sichern an
+            TextInput.finishAutofillContext(shouldSave: true);
             Navigator.of(dc).pop(true);
           } else {
             setD(() {
@@ -117,27 +132,44 @@ Future<bool> zeigeSvgGeraetezugang(
           content: SizedBox(
             width: 480,
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: AutofillGroup(
+               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 TextField(
                   controller: a,
                   enabled: !laeuft,
+                  autofocus: vorgabe.isEmpty,
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   enableSuggestions: false,
+                  autofillHints: const [AutofillHints.url],
                   decoration: const InputDecoration(
                     labelText: 'Verbindungsadresse',
+                    hintText: SvgCloudTexte.adressBeispiel,
                     helperText: SvgCloudTexte.adressHilfe,
                     helperMaxLines: 2,
                     border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: laeuft
+                        ? null
+                        : () => setD(() {
+                              a.text = SvgCloudTexte.adressVorgabe;
+                              a.selection = TextSelection.collapsed(offset: a.text.length);
+                            }),
+                    child: const Text(SvgCloudTexte.adressSvgCloud),
+                  ),
+                ),
                 TextField(
                   controller: b,
                   enabled: !laeuft,
-                  autofocus: true,
+                  autofocus: vorgabe.isNotEmpty,
                   autocorrect: false,
                   enableSuggestions: false,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.username],
                   decoration: const InputDecoration(labelText: 'Benutzername', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
@@ -147,6 +179,7 @@ Future<bool> zeigeSvgGeraetezugang(
                   obscureText: verdeckt,
                   autocorrect: false,
                   enableSuggestions: false,
+                  autofillHints: const [AutofillHints.password],
                   decoration: InputDecoration(
                     labelText: 'Passwort',
                     border: const OutlineInputBorder(),
@@ -177,10 +210,18 @@ Future<bool> zeigeSvgGeraetezugang(
                   ),
                 ],
               ]),
+              ),
             ),
           ),
           actions: [
-            TextButton(onPressed: laeuft ? null : () => Navigator.of(dc).pop(false), child: const Text('Abbrechen')),
+            TextButton(
+                onPressed: laeuft
+                    ? null
+                    : () {
+                        TextInput.finishAutofillContext(shouldSave: false);
+                        Navigator.of(dc).pop(false);
+                      },
+                child: const Text('Abbrechen')),
             FilledButton(onPressed: laeuft ? null : los, child: const Text('Anmelden')),
           ],
         );

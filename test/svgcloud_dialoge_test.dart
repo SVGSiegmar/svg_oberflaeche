@@ -20,6 +20,9 @@ void main() {
     await t.tap(find.text('los'));
     await t.pumpAndSettle();
     expect(find.text(SvgCloudTexte.zugangTitel), findsOneWidget);
+    expect(find.text(SvgCloudTexte.adressVorgabe), findsNothing, reason: 'keine SVGCloud-Vorgabe mehr');
+    await t.tap(find.text(SvgCloudTexte.adressSvgCloud));
+    await t.pumpAndSettle();
     expect(find.text(SvgCloudTexte.adressVorgabe), findsOneWidget);
     await t.tap(find.text('Anmelden'));
     await t.pumpAndSettle();
@@ -106,5 +109,11 @@ void main() {
     await t.tap(find.text('113'));
     await t.pumpAndSettle();
     expect(gewaehlt, 'Cloud 113/Datensatz-Test/113');
+  });
+
+  test('SVGCloud oder eigene NAS erkennen', () {
+    expect(SvgCloudTexte.speicherName('https://svgcloud.de/webdav/club-38'), 'SVGCloud');
+    expect(SvgCloudTexte.speicherName('https://ramgeistrebe.myds.me:5006/Cloud%20113/'), 'WebDAV');
+    expect(SvgCloudTexte.speicherName(''), 'WebDAV');
   });
 }
