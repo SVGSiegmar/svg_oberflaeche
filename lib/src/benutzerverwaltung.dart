@@ -266,16 +266,30 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
+        // 23.12.2026: Auf schmalen Geräten steht „Einrichten“ unter dem Text statt daneben.
         Card(
-          child: ListTile(
-            leading: const Icon(Icons.outgoing_mail),
-            title: const Text(SvgBenutzerTexte.postausgangTitel),
-            subtitle: Text(postausgangEingerichtet
+          child: LayoutBuilder(builder: (context, c) {
+            final schmal = c.maxWidth < 480;
+            final knopf = OutlinedButton(
+                onPressed: onPostausgang, child: const Text('Einrichten'));
+            final text = Text(postausgangEingerichtet
                 ? postausgangText
-                : SvgBenutzerTexte.postausgangFehlt),
-            trailing: OutlinedButton(
-                onPressed: onPostausgang, child: const Text('Einrichten')),
-          ),
+                : SvgBenutzerTexte.postausgangFehlt);
+            return ListTile(
+              leading: const Icon(Icons.outgoing_mail),
+              title: const Text(SvgBenutzerTexte.postausgangTitel),
+              subtitle: schmal
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                          text,
+                          const SizedBox(height: 6),
+                          Align(alignment: Alignment.centerRight, child: knopf),
+                        ])
+                  : text,
+              trailing: schmal ? null : knopf,
+            );
+          }),
         ),
         const SizedBox(height: 12),
         Align(
@@ -331,13 +345,15 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
                       ? 'Den eigenen Zugang kann nur ein anderer Admin sperren.'
                       : '',
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    // 23.12.2026: schmaler Schalter + umbrechbarer Text – bei 320 Punkt lief die Zeile über
                     Switch(
                       value: b.aktiv,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onChanged: b.ich
                           ? null
                           : (wert) => _melden(context, onFreigeben(b.id, wert)),
                     ),
-                    const Text('freigegeben'),
+                    const Flexible(child: Text('freigegeben')),
                   ]),
                 ),
                 Tooltip(
@@ -347,6 +363,7 @@ class SvgBenutzerVerwaltung extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Switch(
                       value: b.admin,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onChanged: b.ich
                           ? null
                           : (wert) => _melden(context, onAdmin(b.id, wert)),

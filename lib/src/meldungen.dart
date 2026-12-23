@@ -103,9 +103,14 @@ void zeigeSnackBar(BuildContext context, SnackBar bar, {bool? istFehler}) {
     }
   } catch (_) {}
 
+  // 23.12.2026: Auf dem Telefon die ganze Bildschirmbreite nutzen statt nur die der Karte,
+  // und nicht unter Notch/Statusleiste beginnen.
+  if (gesamt.width < 600) {
+    bereich = Rect.fromLTWH(0, bereich.top, gesamt.width, bereich.height);
+  }
   final breite = min(560.0, bereich.width - 32);
   final links = bereich.left + (bereich.width - breite) / 2;
-  final top = bereich.top + 16;
+  final top = max(bereich.top, MediaQuery.paddingOf(context).top) + 16;
 
   late final OverlayEntry eintrag;
   void schliessen() {
